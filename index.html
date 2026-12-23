@@ -1,0 +1,273 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="My Daily">
+<title>My Daily</title>
+<style>
+:root { --bg:#f3f6f4; --card:#fff; --text:#1d2b26; --soft:#5d6d66; --main:#236b56; --line:#dbe4df; }
+@media (prefers-color-scheme:dark) {
+  :root { --bg:#121916; --card:#1d2723; --text:#edf3f0; --soft:#a3b3ac; --main:#7ccbb0; --line:#33413b; }
+}
+* { box-sizing:border-box; }
+body { margin:0; background:var(--bg); color:var(--text); font:17px -apple-system,system-ui,sans-serif;
+  padding:calc(env(safe-area-inset-top) + 20px) 16px calc(env(safe-area-inset-bottom) + 90px); }
+main { max-width:520px; margin:auto; }
+h1 { font-size:28px; margin:0 0 16px; }
+h2 { font-size:19px; margin:0 0 12px; }
+section { display:none; }
+section.on { display:block; }
+.card { background:var(--card); border-radius:16px; padding:18px; margin-bottom:14px; }
+.big { font-size:44px; font-weight:700; }
+.soft { color:var(--soft); font-size:15px; }
+.row { display:flex; gap:10px; align-items:center; margin-top:12px; }
+.item { display:flex; gap:12px; align-items:center; border-top:1px solid var(--line); min-height:50px; }
+.item label, .item span { flex:1; display:flex; gap:12px; align-items:center; overflow-wrap:anywhere; }
+input, select, button { font:inherit; min-height:46px; border-radius:12px; }
+input, select { border:1px solid var(--line); background:var(--bg); color:var(--text); padding:0 12px; min-width:0; }
+.row input { flex:1; width:100%; }
+input[type=checkbox] { width:24px; min-height:24px; accent-color:var(--main); }
+button { border:0; background:var(--main); color:var(--card); padding:0 18px; font-weight:600; }
+button.plain { background:none; color:var(--main); padding:0 10px; }
+progress { width:100%; height:14px; accent-color:var(--main); }
+svg { width:100%; display:block; }
+nav { position:fixed; left:0; right:0; bottom:0; display:flex; background:var(--card);
+  border-top:1px solid var(--line); padding:8px 8px calc(env(safe-area-inset-bottom) + 8px); }
+nav button { flex:1; background:none; color:var(--soft); padding:0; font-size:15px; }
+nav button.on { color:var(--main); }
+</style>
+</head>
+<body>
+<main>
+  <section id="water" class="on">
+    <h1>Water</h1>
+    <div class="card">
+      <div class="big" id="cups"></div>
+      <p class="soft" id="cupsNote"></p>
+      <progress id="bar"></progress>
+      <div class="row">
+        <button id="addCup" style="flex:1">Add a glass</button>
+        <button id="undoCup" class="plain">Undo</button>
+      </div>
+    </div>
+    <div class="card">
+      <label for="goal">Daily goal (glasses)</label>
+      <div class="row"><input id="goal" type="number" inputmode="numeric" min="1" max="30"></div>
+    </div>
+  </section>
+
+  <section id="weight">
+    <h1>Weight</h1>
+    <div class="card">
+      <div class="row" style="margin-top:0">
+        <input id="wDate" type="date" aria-label="Date">
+        <select id="unit" aria-label="Unit"><option>lb</option><option>kg</option></select>
+      </div>
+      <div class="row">
+        <input id="wVal" type="text" inputmode="decimal" placeholder="Weight" aria-label="Weight">
+        <button id="saveW">Save</button>
+      </div>
+    </div>
+    <div class="card"><h2>Trend</h2><div id="chart"></div></div>
+    <div class="card"><h2>Entries</h2><div id="wList"></div></div>
+  </section>
+
+  <section id="skin">
+    <h1>Skincare</h1>
+    <div class="card"><h2>Morning</h2><div id="amList"></div>
+      <div class="row"><input id="amNew" placeholder="Add a product" aria-label="Add a morning product"><button id="amAdd">Add</button></div></div>
+    <div class="card"><h2>Night</h2><div id="pmList"></div>
+      <div class="row"><input id="pmNew" placeholder="Add a product" aria-label="Add a night product"><button id="pmAdd">Add</button></div></div>
+  </section>
+
+  <section id="backup">
+    <h1>Backup</h1>
+    <div class="card">
+      <p>Your entries are stored only on this phone. Save a copy to Files regularly.</p>
+      <button id="export">Save a backup</button>
+    </div>
+    <div class="card">
+      <label for="import">Restore from a backup (replaces current data)</label>
+      <div class="row"><input id="import" type="file" style="padding-top:9px"></div>
+    </div>
+  </section>
+</main>
+
+<nav>
+  <button data-tab="water" class="on">Water</button>
+  <button data-tab="weight">Weight</button>
+  <button data-tab="skin">Skincare</button>
+  <button data-tab="backup">Backup</button>
+</nav>
+
+<script>
+const $ = id => document.getElementById(id);
+const KEY = "my-daily";
+const blank = () => ({ water:{}, goal:8, unit:"lb", weight:[], am:[], pm:[], done:{} });
+let data = blank();
+try { data = { ...blank(), ...JSON.parse(localStorage.getItem(KEY) || "{}") }; } catch (e) {}
+
+function today() {
+  const d = new Date();
+  return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0");
+}
+let lastDay = today();
+
+function save() {
+  try { localStorage.setItem(KEY, JSON.stringify(data)); }
+  catch (e) { alert("That couldn't be saved on this phone."); }
+  render();
+}
+function el(tag, text) {
+  const n = document.createElement(tag);
+  if (text !== undefined) n.textContent = text;
+  return n;
+}
+function removeButton(name, action) {
+  const b = el("button", "Remove");
+  b.className = "plain";
+  b.setAttribute("aria-label", "Remove " + name);
+  b.onclick = () => { if (confirm("Remove " + name + "?")) action(); };
+  return b;
+}
+function shown(w) {
+  const v = w.u === data.unit ? w.v : data.unit === "kg" ? w.v / 2.20462 : w.v * 2.20462;
+  return Math.round(v * 10) / 10;
+}
+
+function renderWater() {
+  const n = data.water[today()] || 0;
+  $("cups").textContent = n + " / " + data.goal;
+  $("cupsNote").textContent = n >= data.goal ? "Goal reached today" : "glasses today";
+  $("bar").max = data.goal;
+  $("bar").value = Math.min(n, data.goal);
+  $("goal").value = data.goal;
+}
+function renderWeight() {
+  $("unit").value = data.unit;
+  const list = [...data.weight].sort((a, b) => a.d.localeCompare(b.d));
+  const box = $("wList");
+  box.replaceChildren();
+  if (!list.length) box.append(el("p", "No entries yet."));
+  [...list].reverse().forEach(w => {
+    const r = el("div");
+    r.className = "item";
+    r.append(el("span", w.d + ": " + shown(w) + " " + data.unit),
+      removeButton("entry for " + w.d, () => { data.weight = data.weight.filter(x => x.d !== w.d); save(); }));
+    box.append(r);
+  });
+  const chart = $("chart");
+  chart.replaceChildren();
+  if (list.length < 2) { chart.append(el("p", "Add two entries to see a trend.")); return; }
+  const vals = list.map(shown), times = list.map(w => Date.parse(w.d));
+  const lo = Math.min(...vals), hi = Math.max(...vals), t0 = times[0], t1 = times[times.length - 1];
+  const pts = vals.map((v, i) => [
+    10 + 300 * (times[i] - t0) / (t1 - t0),
+    hi === lo ? 70 : 125 - 110 * (v - lo) / (hi - lo)
+  ]);
+  const ns = "http://www.w3.org/2000/svg";
+  const svg = document.createElementNS(ns, "svg");
+  svg.setAttribute("viewBox", "0 0 320 140");
+  svg.setAttribute("role", "img");
+  svg.setAttribute("aria-label", "Weight trend");
+  const line = document.createElementNS(ns, "polyline");
+  line.setAttribute("points", pts.map(p => p.join(",")).join(" "));
+  line.setAttribute("style", "fill:none;stroke:var(--main);stroke-width:3;stroke-linejoin:round");
+  svg.append(line);
+  pts.forEach(p => {
+    const c = document.createElementNS(ns, "circle");
+    c.setAttribute("cx", p[0]); c.setAttribute("cy", p[1]); c.setAttribute("r", 4);
+    c.setAttribute("style", "fill:var(--main)");
+    svg.append(c);
+  });
+  const note = el("p", "Range: " + lo + " to " + hi + " " + data.unit);
+  note.className = "soft";
+  chart.append(svg, note);
+}
+function renderSkin(part) {
+  const box = $(part + "List");
+  box.replaceChildren();
+  if (!data[part].length) box.append(el("p", "Add products in the order you use them."));
+  const done = data.done[today()] || [];
+  data[part].forEach(p => {
+    const r = el("div"), label = el("label"), check = el("input");
+    r.className = "item";
+    check.type = "checkbox";
+    check.checked = done.includes(p.id);
+    check.onchange = () => {
+      const now = data.done[today()] || [];
+      data.done[today()] = check.checked ? [...now, p.id] : now.filter(x => x !== p.id);
+      save();
+    };
+    label.append(check, el("span", p.name));
+    r.append(label, removeButton(p.name, () => { data[part] = data[part].filter(x => x.id !== p.id); save(); }));
+    box.append(r);
+  });
+}
+function render() { renderWater(); renderWeight(); renderSkin("am"); renderSkin("pm"); }
+
+document.querySelectorAll("nav button").forEach(b => b.onclick = () => {
+  document.querySelectorAll("section, nav button").forEach(x => x.classList.remove("on"));
+  $(b.dataset.tab).classList.add("on");
+  b.classList.add("on");
+  scrollTo(0, 0);
+});
+$("addCup").onclick = () => { data.water[today()] = (data.water[today()] || 0) + 1; save(); };
+$("undoCup").onclick = () => { data.water[today()] = Math.max(0, (data.water[today()] || 0) - 1); save(); };
+$("goal").onchange = () => {
+  const n = Math.round(Number($("goal").value));
+  if (n >= 1 && n <= 30) data.goal = n;
+  save();
+};
+$("unit").onchange = () => { data.unit = $("unit").value; save(); };
+$("saveW").onclick = () => {
+  const v = Number($("wVal").value.replace(",", ".")), d = $("wDate").value;
+  if (!d || !(v > 0)) { alert("Enter a date and a weight."); return; }
+  data.weight = data.weight.filter(w => w.d !== d);
+  data.weight.push({ d, v, u:data.unit });
+  $("wVal").value = "";
+  save();
+};
+["am", "pm"].forEach(part => {
+  const add = () => {
+    const name = $(part + "New").value.trim();
+    if (!name) return;
+    data[part].push({ id:Date.now() + "-" + Math.random(), name });
+    $(part + "New").value = "";
+    save();
+  };
+  $(part + "Add").onclick = add;
+  $(part + "New").onkeydown = e => { if (e.key === "Enter") add(); };
+});
+$("export").onclick = async () => {
+  const file = new File([JSON.stringify(data)], "my-daily-" + today() + ".txt", { type:"text/plain" });
+  if (navigator.canShare && navigator.canShare({ files:[file] })) {
+    try { await navigator.share({ files:[file] }); }
+    catch (e) { if (e.name !== "AbortError") alert("The backup couldn't be saved."); }
+    return;
+  }
+  const a = el("a");
+  a.href = URL.createObjectURL(file);
+  a.download = file.name;
+  a.click();
+};
+$("import").onchange = async e => {
+  const file = e.target.files[0];
+  if (!file) return;
+  try {
+    const d = JSON.parse(await file.text());
+    if (!d.water || !d.done || ![d.weight, d.am, d.pm].every(Array.isArray)) throw new Error();
+    if (confirm("Replace everything in the app with this backup?")) { data = { ...blank(), ...d }; save(); }
+  } catch (err) { alert("That file isn't a backup from this app."); }
+  e.target.value = "";
+};
+document.addEventListener("visibilitychange", () => {
+  if (!document.hidden && today() !== lastDay) { lastDay = today(); $("wDate").value = lastDay; render(); }
+});
+$("wDate").value = today();
+render();
+</script>
+</body>
+</html>
