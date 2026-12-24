@@ -109,6 +109,7 @@ nav button.on { color:var(--main); }
 
   <section id="skin">
     <h1>Skincare</h1>
+    <p class="soft" id="lastSkin"></p>
     <div class="seg" id="dayTabs"><button data-day="A">Day A</button><button data-day="B">Day B</button></div>
     <div class="seg" id="partTabs"><button data-part="am">AM</button><button data-part="pm">PM</button></div>
     <div class="card">
@@ -116,6 +117,7 @@ nav button.on { color:var(--main); }
       <p class="soft" id="routineNote" aria-live="polite"></p>
       <div id="steps"></div>
       <div class="row" id="addRow"><input id="stepNew" placeholder="Add a product" aria-label="Add a product"><button id="stepAdd">Add</button></div>
+      <div class="row"><button id="completeBtn" style="flex:1"></button></div>
       <div class="row"><button id="editBtn" style="flex:1"></button></div>
     </div>
     <div class="card" id="doneCard">
@@ -361,26 +363,10 @@ const niceDate = d => new Date(d + "T12:00").toLocaleDateString(undefined, { wee
 const logId = () => skinDate() + "-" + view.day + "-" + view.part;
 const currentLog = () => data.log.find(x => x.id === logId());
 
-// Adds the routine to History as soon as every step is done or skipped
-function updateLog() {
-  const s = data.skin, list = steps(), old = currentLog();
-  const done = list.filter(p => s.checks.includes(p.id)).length;
-  const skipped = list.filter(p => p.opt && !s.checks.includes(p.id) && (s.skips || []).includes(p.id)).length;
-  if (list.length && done + skipped === list.length) {
-    const entry = { id:logId(), date:skinDate(), day:view.day, part:view.part, done, skipped };
-    data.log = [...data.log.filter(x => x.id !== entry.id), entry];
-    if (view.part === "pm") s.done = view.day;
-  } else if (old && !faces[old.id]) {
-    data.log = data.log.filter(x => x !== old);
-    if (view.part === "pm" && s.done === view.day) s.done = null;
-  }
-}
-function toggle(key, id) {
-  const s = data.skin, had = (s[key] || []).includes(id);
-  s.checks = s.checks.filter(x => x !== id);
-  s.skips = (s.skips || []).filter(x => x !== id);
-  if (!had) s[key].push(id);
-  updateLog();
+// Adds the routine shown to History
+function completeRoutine() {
+  data.log.push({ id:logId(), date:skinDate(), day:view.day, part:view.part });
+  if (view.part === "pm") data.skin.done = view.day;
   save();
 }
 function picture(src, cls, alt) {
@@ -436,15 +422,19 @@ function renderSkin() {
     } else {
       if (p.img) top.append(picture(p.img, "mini", p.name));
       top.append(name);
-      const done = s.checks.includes(p.id), skipped = (s.skips || []).includes(p.id);
-      if (p.opt) tools.append(button(skipped ? "✓ Skipped" : "Skip", "Skip " + p.name, () => toggle("skips", p.id)));
-      tools.append(button(done ? "✓ Done" : "Done", "Done: " + p.name, () => toggle("checks", p.id), done ? "" : "plain"));
     }
     row.append(top, tools);
     box.append(row);
   });
 
   const entry = currentLog();
+  $("completeBtn").hidden = edit;
+  $("completeBtn").disabled = !!entry;
+  $("completeBtn").textContent = entry ? "✓ Routine completed" : "Completed routine";
+  const newest = [...data.log].sort((a, b) => b.date.localeCompare(a.date) || b.part.localeCompare(a.part))[0];
+  $("lastSkin").textContent = newest
+    ? "Last completed: Day " + newest.day + " " + newest.part.toUpperCase() + ", " + niceDate(newest.date)
+    : "No completed routines yet.";
   $("doneCard").hidden = edit || !entry;
   const face = $("faceBox");
   face.replaceChildren();
@@ -458,7 +448,7 @@ function renderSkin() {
   [...data.log].sort((a, b) => b.date.localeCompare(a.date) || b.part.localeCompare(a.part)).forEach(x => {
     const r = el("div"), text = el("span", niceDate(x.date));
     r.className = "item log";
-    const detail = el("div", "Day " + x.day + " " + x.part.toUpperCase() + ": " + x.done + " done" + (x.skipped ? ", " + x.skipped + " skipped" : ""));
+    const detail = el("div", "Day " + x.day + " " + x.part.toUpperCase());
     detail.className = "soft";
     text.append(detail);
     if (faces[x.id]) {
@@ -469,6 +459,7 @@ function renderSkin() {
     r.append(text, button("Remove", "Remove " + niceDate(x.date) + " " + x.part, () => {
       if (!confirm("Remove this entry and its photo?")) return;
       data.log = data.log.filter(y => y !== x);
+      if (x.date === skinDate() && x.part === "pm" && s.done === x.day) s.done = null;
       delete faces[x.id];
       faceStore(st => st.delete(x.id)).catch(() => alert("The photo couldn't be deleted."));
       save();
@@ -613,9 +604,10 @@ document.querySelectorAll("nav button").forEach(b => b.onclick = () => {
 });
 $("editBtn").onclick = () => {
   editing = !(editing || !steps().length);
-  if (!editing) { slot = ""; updateLog(); }
+  if (!editing) slot = "";
   save();
 };
+$("completeBtn").onclick = completeRoutine;
 $("faceBtn").onclick = () => $("faceInput").click();
 $("faceInput").onchange = e => {
   const file = e.target.files[0], entry = currentLog();
