@@ -46,9 +46,16 @@ svg { width:100%; display:block; }
 .name { flex:1; overflow-wrap:anywhere; }
 .tools { display:flex; justify-content:flex-end; }
 .tools button { font-size:14px; min-height:40px; }
+.move { display:flex; gap:12px; align-items:center; border-top:1px solid var(--line); padding:12px 0; }
+.thumb { position:relative; width:104px; height:64px; flex:none; border-radius:10px; overflow:hidden; background:var(--bg);
+  border:1px solid var(--line); display:flex; align-items:flex-end; justify-content:center; padding-bottom:4px; text-decoration:none; }
+.thumb img { position:absolute; inset:0; width:100%; height:100%; object-fit:cover; }
+.thumb b { position:relative; background:rgba(0,0,0,.65); color:#fff; border-radius:8px; padding:1px 8px; font-size:12px; }
+.info { flex:1; min-width:0; }
+.info div:first-child { font-weight:600; }
 nav { position:fixed; left:0; right:0; bottom:0; display:flex; background:var(--card);
   border-top:1px solid var(--line); padding:8px 8px calc(env(safe-area-inset-bottom) + 8px); }
-nav button { flex:1; background:none; color:var(--soft); padding:0; font-size:15px; }
+nav button { flex:1; background:none; color:var(--soft); padding:0; font-size:13px; }
 nav button.on { color:var(--main); }
 </style>
 </head>
@@ -101,6 +108,25 @@ nav button.on { color:var(--main); }
     <input id="photoInput" type="file" accept="image/*" hidden>
   </section>
 
+  <section id="workout">
+    <h1>Workout</h1>
+    <div class="seg" id="wDayTabs"><button data-wday="A">Day A</button><button data-wday="B">Day B</button><button data-wday="C">Day C</button></div>
+    <div class="card">
+      <h2>Warm-up, 5 min</h2>
+      <p class="soft">March in place, glute bridges, wall push-ups, band pull-aparts. Skip deep static stretches.</p>
+    </div>
+    <div class="card">
+      <h2>Strength, 20 min</h2>
+      <p class="soft">3 rounds of 8–12 reps (per side where needed). Lower for 3 seconds, pause, lift. Tap a picture to play its video.</p>
+      <div id="moves"></div>
+    </div>
+    <div class="card">
+      <h2>Cardio finisher, 5 min</h2>
+      <p class="soft">Alternate 30 seconds hard and 30 seconds easy: brisk marching, low step-ups or bike.</p>
+    </div>
+    <p class="soft">Stop short of locking knees and elbows. Stop if you feel joint pain, painful clicking or slipping, or dizziness.</p>
+  </section>
+
   <section id="backup">
     <h1>Backup</h1>
     <div class="card">
@@ -118,6 +144,7 @@ nav button.on { color:var(--main); }
   <button data-tab="water" class="on">Water</button>
   <button data-tab="weight">Weight</button>
   <button data-tab="skin">Skincare</button>
+  <button data-tab="workout">Workout</button>
   <button data-tab="backup">Backup</button>
 </nav>
 
@@ -127,7 +154,7 @@ const KEY = "my-daily";
 const DAYS = ["A", "B", "C"];
 const emptyRoutines = () => ({ A:{am:[],pm:[]}, B:{am:[],pm:[]}, C:{am:[],pm:[]} });
 const blank = () => ({ water:{}, goal:8, unit:"lb", weight:[], routines:emptyRoutines(),
-  skin:{ day:"A", date:"", checks:[], done:null } });
+  skin:{ day:"A", date:"", checks:[], done:null }, workout:{ date:"", done:[] } });
 
 // Also converts the old single AM/PM lists (they become Day A)
 function upgrade(saved) {
@@ -299,7 +326,56 @@ function renderSkin() {
     box.append(row);
   });
 }
-function render() { refreshSkin(); renderWater(); renderWeight(); renderSkin(); }
+
+// [name, YouTube video id, form cue]
+const WORKOUTS = {
+  A:[["Box squat to chair","9FwV5CKn9-Y","Sit back gently. Don't snap knees straight."],
+     ["Glute bridge","R1OXPHRqehw","Lift to a straight line without arching."],
+     ["Incline push-up","y8I66lWtNB8","Use a sturdy counter. Keep elbows soft."],
+     ["Band row","h06ydA-aY8M","Stop with elbows at your sides."],
+     ["Dead bug","g_BYB0R-4Ws","Keep your back down. Go smaller if it lifts."]],
+  B:[["Dumbbell Romanian deadlift","f7GAq7mSxsA","Short range, soft knees."],
+     ["Low step-up","1z6dD7WtQQc","Hold support. Knee tracks over toes."],
+     ["Seated dumbbell press","4ERVblKZzHc","Light weight. Don't lock elbows."],
+     ["One-arm supported row","0I1_M1ZZRnY","Flat back, no twisting."],
+     ["Bird dog","xEDnlOxeJH4","Reach long without locking joints."]],
+  C:[["Supported split squat","phJumEqPjxw","Hold support and stay shallow."],
+     ["Hip thrust on couch","AXTq5iWhqUY","Couch must not slide. Don't over-arch."],
+     ["Floor chest press","RsxIiYkoQqY","Touch upper arms to the floor gently."],
+     ["Band pull-down","_aIoftTOfIk","Shoulders down, comfortable range."],
+     ["Side plank on knees","s8Hh8UI0l_Q","Elbow under shoulder. Don't sink into it."]]
+};
+// Opens on the day for this weekday (Sunday first): Mon/Tue A, Wed/Thu B, Fri to Sun C
+let wDay = ["C","A","A","B","B","C","C"][new Date().getDay()];
+
+function renderWorkout() {
+  // Ticks clear each new day
+  if (data.workout.date !== today()) data.workout = { date:today(), done:[] };
+  document.querySelectorAll("#wDayTabs button").forEach(b => b.classList.toggle("on", b.dataset.wday === wDay));
+  const box = $("moves");
+  box.replaceChildren();
+  WORKOUTS[wDay].forEach(([name, video, cue]) => {
+    const row = el("div"), link = el("a"), img = el("img"), info = el("div"), tip = el("div", cue), check = el("input");
+    row.className = "move"; link.className = "thumb"; info.className = "info"; tip.className = "soft";
+    link.href = "https://www.youtube.com/watch?v=" + video;
+    link.target = "_blank"; link.rel = "noopener";
+    link.setAttribute("aria-label", "Play video: " + name);
+    img.alt = ""; img.onerror = () => img.remove();
+    img.src = "https://i.ytimg.com/vi/" + video + "/mqdefault.jpg";
+    link.append(img, el("b", "▶ Play"));
+    info.append(el("div", name), tip);
+    check.type = "checkbox";
+    check.setAttribute("aria-label", "Done: " + name);
+    check.checked = data.workout.done.includes(video);
+    check.onchange = () => {
+      data.workout.done = check.checked ? [...data.workout.done, video] : data.workout.done.filter(x => x !== video);
+      save();
+    };
+    row.append(link, info, check);
+    box.append(row);
+  });
+}
+function render() { refreshSkin(); renderWater(); renderWeight(); renderSkin(); renderWorkout(); }
 
 document.querySelectorAll("nav button").forEach(b => b.onclick = () => {
   document.querySelectorAll("section, nav button").forEach(x => x.classList.remove("on"));
@@ -312,6 +388,7 @@ document.querySelectorAll("#dayTabs button, #partTabs button").forEach(b => b.on
   Object.assign(view, b.dataset);
   render();
 });
+document.querySelectorAll("#wDayTabs button").forEach(b => b.onclick = () => { wDay = b.dataset.wday; render(); });
 $("addCup").onclick = () => { data.water[today()] = (data.water[today()] || 0) + 1; save(); };
 $("undoCup").onclick = () => { data.water[today()] = Math.max(0, (data.water[today()] || 0) - 1); save(); };
 $("goal").onchange = () => {
