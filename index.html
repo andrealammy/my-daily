@@ -32,7 +32,6 @@ input[type=checkbox] { width:28px; min-height:28px; flex:none; accent-color:var(
 button { border:0; background:var(--main); color:var(--card); padding:0 18px; font-weight:600; }
 button.plain { background:none; color:var(--main); padding:0 10px; }
 button:disabled { opacity:.35; }
-progress { width:100%; height:14px; accent-color:var(--main); }
 svg { width:100%; display:block; }
 .seg { display:flex; gap:6px; margin-bottom:10px; }
 .seg button { flex:1; padding:0; background:var(--card); color:var(--soft); border:1px solid var(--line); }
@@ -46,6 +45,20 @@ svg { width:100%; display:block; }
 .name { flex:1; overflow-wrap:anywhere; }
 .tools { display:flex; justify-content:flex-end; }
 .tools button { font-size:14px; min-height:40px; }
+.face { width:100%; border-radius:12px; display:block; }
+.mini { width:56px; height:56px; object-fit:cover; border-radius:10px; flex:none; }
+.mini.big { width:100%; height:auto; order:9; }
+.log { flex-wrap:wrap; padding:8px 0; }
+.rounds { display:flex; gap:8px; margin-top:6px; font-size:14px; }
+.rounds button { flex:1; padding:0; min-height:44px; border:1px solid var(--main); }
+.timer { display:flex; gap:10px; align-items:center; }
+.timer span { flex:1; font-size:32px; font-weight:700; font-variant-numeric:tabular-nums; }
+.cal { display:grid; grid-template-columns:repeat(7,minmax(0,1fr)); gap:3px; text-align:center; font-size:12px; }
+.cal > div { min-height:44px; border-radius:8px; padding:3px 0; }
+.cal .day { border:1px solid var(--line); color:var(--soft); }
+.cal .day.now { border:2px solid var(--main); }
+.cal b { display:block; font-size:13px; color:var(--text); }
+.cal .head { min-height:0; color:var(--soft); }
 .move { display:flex; gap:12px; align-items:center; border-top:1px solid var(--line); padding:12px 0; }
 .thumb { position:relative; width:104px; height:64px; flex:none; border-radius:10px; overflow:hidden; background:var(--bg);
   border:1px solid var(--line); display:flex; align-items:flex-end; justify-content:center; padding-bottom:4px; text-decoration:none; }
@@ -63,67 +76,82 @@ nav button.on { color:var(--main); }
 <main>
   <section id="water" class="on">
     <h1>Water</h1>
+    <p class="soft" id="waterDate"></p>
     <div class="card">
       <div class="big" id="cups"></div>
       <p class="soft" id="cupsNote"></p>
-      <progress id="bar"></progress>
       <div class="row">
         <button id="addCup" style="flex:1">Add a glass</button>
         <button id="undoCup" class="plain">Undo</button>
       </div>
     </div>
-    <div class="card">
-      <label for="goal">Daily goal (glasses)</label>
-      <div class="row"><input id="goal" type="number" inputmode="numeric" min="1" max="30"></div>
-    </div>
+    <div class="card"><h2 id="waterMonth"></h2><div class="cal" id="waterCal"></div></div>
+    <div class="card"><h2>History</h2><div id="waterList"></div></div>
   </section>
 
   <section id="weight">
     <h1>Weight</h1>
+    <p class="soft" id="since"></p>
     <div class="card">
       <div class="row" style="margin-top:0">
         <input id="wDate" type="date" aria-label="Date">
-        <select id="unit" aria-label="Unit"><option>lb</option><option>kg</option></select>
+        <select id="unit" aria-label="Unit"><option>kg</option><option>lb</option></select>
       </div>
       <div class="row">
         <input id="wVal" type="text" inputmode="decimal" placeholder="Weight" aria-label="Weight">
         <button id="saveW">Save</button>
       </div>
     </div>
+    <div class="card"><h2 id="weightMonth"></h2><div class="cal" id="weightCal"></div></div>
+    <div class="card"><h2>History</h2><div id="wList"></div></div>
     <div class="card"><h2>Trend</h2><div id="chart"></div></div>
-    <div class="card"><h2>Entries</h2><div id="wList"></div></div>
   </section>
 
   <section id="skin">
     <h1>Skincare</h1>
-    <div class="seg" id="dayTabs"><button data-day="A">Day A</button><button data-day="B">Day B</button><button data-day="C">Day C</button></div>
+    <div class="seg" id="dayTabs"><button data-day="A">Day A</button><button data-day="B">Day B</button></div>
     <div class="seg" id="partTabs"><button data-part="am">AM</button><button data-part="pm">PM</button></div>
     <div class="card">
       <h2 id="routineTitle"></h2>
       <p class="soft" id="routineNote" aria-live="polite"></p>
       <div id="steps"></div>
-      <div class="row"><input id="stepNew" placeholder="Add a product" aria-label="Add a product"><button id="stepAdd">Add</button></div>
-      <div class="row"><button id="finish" style="flex:1">Finish PM routine</button></div>
+      <div class="row" id="addRow"><input id="stepNew" placeholder="Add a product" aria-label="Add a product"><button id="stepAdd">Add</button></div>
+      <div class="row"><button id="editBtn" style="flex:1"></button></div>
     </div>
+    <div class="card" id="doneCard">
+      <h2>Routine complete</h2>
+      <div id="faceBox"></div>
+      <div class="row"><button id="faceBtn" style="flex:1"></button></div>
+    </div>
+    <div class="card"><h2>History</h2><div id="skinLog"></div></div>
     <input id="photoInput" type="file" accept="image/*" hidden>
+    <input id="faceInput" type="file" accept="image/*" capture="user" hidden>
   </section>
 
   <section id="workout">
     <h1>Workout</h1>
+    <p class="soft" id="lastWork"></p>
     <div class="seg" id="wDayTabs"><button data-wday="A">Day A</button><button data-wday="B">Day B</button><button data-wday="C">Day C</button></div>
+    <p class="soft" id="sessionNote" aria-live="polite"></p>
+    <div class="row" style="margin:0 0 14px"><button id="startWork" style="flex:1">Start workout</button></div>
     <div class="card">
       <h2>Warm-up, 5 min</h2>
       <p class="soft">March in place, glute bridges, wall push-ups, band pull-aparts. Skip deep static stretches.</p>
+      <div class="timer" data-name="warm-up"></div>
     </div>
     <div class="card">
       <h2>Strength, 20 min</h2>
-      <p class="soft">3 rounds of 8–12 reps (per side where needed). Lower for 3 seconds, pause, lift. Tap a picture to play its video.</p>
+      <p class="soft">3 rounds of 8–12 reps.</p>
       <div id="moves"></div>
     </div>
     <div class="card">
       <h2>Cardio finisher, 5 min</h2>
       <p class="soft">Alternate 30 seconds hard and 30 seconds easy: brisk marching, low step-ups or bike.</p>
+      <div class="timer" data-name="cardio"></div>
     </div>
+    <div class="row" style="margin:0 0 14px"><button id="endWork" style="flex:1">End workout</button></div>
+    <div class="card"><h2 id="workMonth"></h2><div class="cal" id="workCal"></div></div>
+    <div class="card"><h2>History</h2><div id="workLog"></div></div>
     <p class="soft">Stop short of locking knees and elbows. Stop if you feel joint pain, painful clicking or slipping, or dizziness.</p>
   </section>
 
@@ -151,19 +179,23 @@ nav button.on { color:var(--main); }
 <script>
 const $ = id => document.getElementById(id);
 const KEY = "my-daily";
-const DAYS = ["A", "B", "C"];
+const DAYS = ["A", "B"];
 const emptyRoutines = () => ({ A:{am:[],pm:[]}, B:{am:[],pm:[]}, C:{am:[],pm:[]} });
-const blank = () => ({ water:{}, goal:8, unit:"lb", weight:[], routines:emptyRoutines(),
-  skin:{ day:"A", date:"", checks:[], done:null }, workout:{ date:"", done:[] } });
+const blank = () => ({ water:{}, unit:"kg", weight:[], routines:emptyRoutines(),
+  skin:{ day:"A", date:"", checks:[], skips:[], done:null }, log:[], wlog:[], session:null, workout:{ date:"", done:[] } });
 
 // Also converts the old single AM/PM lists (they become Day A)
 function upgrade(saved) {
   const d = { ...blank(), ...saved };
   if (!saved.routines) { d.routines.A.am = saved.am || []; d.routines.A.pm = saved.pm || []; }
-  delete d.am; delete d.pm; delete d.done;
+  delete d.am; delete d.pm; delete d.done; delete d.faces;
+  if (!DAYS.includes(d.skin.day)) d.skin.day = "A";
+  if (d.skin.done && !DAYS.includes(d.skin.done)) d.skin.done = null;
+  // Switch to kg once; choosing lb afterwards still sticks
+  if (!d.kgDefault) { d.unit = "kg"; d.kgDefault = true; }
   return d;
 }
-let data = blank();
+let data = upgrade(blank());
 try { data = upgrade(JSON.parse(localStorage.getItem(KEY) || "{}")); } catch (e) {}
 
 function dateKey(d = new Date()) {
@@ -183,7 +215,7 @@ function refreshSkin() {
   const s = data.skin;
   if (s.date !== skinDate()) {
     if (s.done) s.day = nextDay(s.done);
-    s.date = skinDate(); s.checks = []; s.done = null;
+    s.date = skinDate(); s.checks = []; s.skips = []; s.done = null;
   }
   const now = skinDate() + nowPart();
   if (now !== slot) { slot = now; view = { day:s.done || s.day, part:nowPart() }; }
@@ -213,24 +245,55 @@ function shown(w) {
   return Math.round(v * 10) / 10;
 }
 
+// Current month, with each day's value under its date
+function renderMonth(title, grid, valueFor) {
+  const now = new Date(), y = now.getFullYear(), m = now.getMonth();
+  $(title).textContent = now.toLocaleDateString(undefined, { month:"long", year:"numeric" });
+  const box = $(grid);
+  box.replaceChildren();
+  ["Su","Mo","Tu","We","Th","Fr","Sa"].forEach(t => { const h = el("div", t); h.className = "head"; box.append(h); });
+  for (let i = new Date(y, m, 1).getDay(); i > 0; i--) box.append(el("div"));
+  const days = new Date(y, m + 1, 0).getDate();
+  for (let n = 1; n <= days; n++) {
+    const key = dateKey(new Date(y, m, n)), cell = el("div", n), v = valueFor(key);
+    cell.className = key === today() ? "day now" : "day";
+    if (v) cell.append(el("b", v));
+    box.append(cell);
+  }
+}
 function renderWater() {
+  renderMonth("waterMonth", "waterCal", d => data.water[d]);
   const n = data.water[today()] || 0;
-  $("cups").textContent = n + " / " + data.goal;
-  $("cupsNote").textContent = n >= data.goal ? "Goal reached today" : "glasses today";
-  $("bar").max = data.goal;
-  $("bar").value = Math.min(n, data.goal);
-  $("goal").value = data.goal;
+  $("cups").textContent = n;
+  $("cupsNote").textContent = (n === 1 ? "glass" : "glasses") + " today";
+  $("waterDate").textContent = new Date().toLocaleDateString(undefined, { weekday:"long", month:"long", day:"numeric", year:"numeric" });
+  const past = Object.keys(data.water).filter(d => d !== today() && data.water[d] > 0).sort().reverse();
+  const log = $("waterList");
+  log.replaceChildren();
+  if (!past.length) log.append(el("p", "Past days will show here."));
+  past.forEach(d => {
+    const r = el("div"), c = data.water[d];
+    r.className = "item";
+    r.append(el("span", new Date(d + "T12:00").toLocaleDateString(undefined, { weekday:"short", month:"short", day:"numeric", year:"numeric" })),
+      el("b", c + (c === 1 ? " glass" : " glasses")));
+    log.append(r);
+  });
 }
 function renderWeight() {
+  renderMonth("weightMonth", "weightCal", d => { const w = data.weight.find(x => x.d === d); return w && shown(w); });
   $("unit").value = data.unit;
+  const past = data.weight.map(w => w.d).filter(d => d <= today()).sort();
+  $("since").textContent = "Days since last weighed: " +
+    (past.length ? Math.round((Date.parse(today()) - Date.parse(past[past.length - 1])) / 86400000) : "no entries yet");
   const list = [...data.weight].sort((a, b) => a.d.localeCompare(b.d));
   const box = $("wList");
   box.replaceChildren();
-  if (!list.length) box.append(el("p", "No entries yet."));
+  if (!list.length) box.append(el("p", "Your entries will show here."));
   [...list].reverse().forEach(w => {
     const r = el("div");
     r.className = "item";
-    r.append(el("span", w.d + ": " + shown(w) + " " + data.unit),
+    r.append(el("span", new Date(w.d + "T12:00").toLocaleDateString(undefined, { weekday:"short", month:"short", day:"numeric", year:"numeric" })),
+      el("b", shown(w) + " " + data.unit),
       button("Remove", "Remove entry for " + w.d, () => {
         if (!confirm("Remove entry for " + w.d + "?")) return;
         data.weight = data.weight.filter(x => x.d !== w.d); save();
@@ -267,20 +330,77 @@ function renderWeight() {
 }
 
 const steps = () => data.routines[view.day][view.part];
-let photoStep = null;
+let photoStep = null, editing = false, faces = {};
 
-function finishPM() {
-  data.skin.done = view.day;
+// Face photos are kept in IndexedDB, which holds far more than the rest of the app's storage
+function faceStore(work) {
+  return new Promise((resolve, reject) => {
+    const open = indexedDB.open("my-daily-faces", 1);
+    open.onupgradeneeded = () => open.result.createObjectStore("faces");
+    open.onerror = () => reject(open.error);
+    open.onsuccess = () => {
+      const db = open.result, tx = db.transaction("faces", "readwrite");
+      const result = work(tx.objectStore("faces"));
+      tx.oncomplete = () => { db.close(); resolve(result); };
+      tx.onabort = () => { db.close(); reject(tx.error); };
+    };
+  });
+}
+function loadFaces() {
+  return faceStore(store => {
+    const found = {};
+    store.openCursor().onsuccess = e => {
+      const c = e.target.result;
+      if (c) { found[c.key] = c.value; c.continue(); }
+    };
+    return found;
+  }).then(found => { faces = found; render(); })
+    .catch(() => alert("Face photos couldn't be loaded. Close the app and open it again."));
+}
+const niceDate = d => new Date(d + "T12:00").toLocaleDateString(undefined, { weekday:"short", month:"short", day:"numeric", year:"numeric" });
+const logId = () => skinDate() + "-" + view.day + "-" + view.part;
+const currentLog = () => data.log.find(x => x.id === logId());
+
+// Adds the routine to History as soon as every step is done or skipped
+function updateLog() {
+  const s = data.skin, list = steps(), old = currentLog();
+  const done = list.filter(p => s.checks.includes(p.id)).length;
+  const skipped = list.filter(p => p.opt && !s.checks.includes(p.id) && (s.skips || []).includes(p.id)).length;
+  if (list.length && done + skipped === list.length) {
+    const entry = { id:logId(), date:skinDate(), day:view.day, part:view.part, done, skipped };
+    data.log = [...data.log.filter(x => x.id !== entry.id), entry];
+    if (view.part === "pm") s.done = view.day;
+  } else if (old && !faces[old.id]) {
+    data.log = data.log.filter(x => x !== old);
+    if (view.part === "pm" && s.done === view.day) s.done = null;
+  }
+}
+function toggle(key, id) {
+  const s = data.skin, had = (s[key] || []).includes(id);
+  s.checks = s.checks.filter(x => x !== id);
+  s.skips = (s.skips || []).filter(x => x !== id);
+  if (!had) s[key].push(id);
+  updateLog();
+  save();
+}
+function picture(src, cls, alt) {
+  const img = el("img");
+  img.src = src; img.className = cls; img.alt = alt;
+  return img;
 }
 function renderSkin() {
   const { day, part } = view, list = steps(), s = data.skin;
+  const edit = editing || !list.length;
   document.querySelectorAll("#dayTabs button").forEach(b => b.classList.toggle("on", b.dataset.day === day));
   document.querySelectorAll("#partTabs button").forEach(b => b.classList.toggle("on", b.dataset.part === part));
-  $("routineTitle").textContent = "Day " + day + " " + part.toUpperCase();
+  $("routineTitle").textContent = (edit ? "Set up " : "") + "Day " + day + " " + part.toUpperCase();
   $("routineNote").textContent = s.done
-    ? "Day " + s.done + " is finished. Day " + nextDay(s.done) + " starts tomorrow."
+    ? "Day " + s.done + " PM is finished. Day " + nextDay(s.done) + " starts tomorrow."
     : day === s.day ? "Today's routine" : "Today is Day " + s.day;
-  $("finish").hidden = part !== "pm" || s.done === day;
+  $("addRow").hidden = !edit;
+  $("editBtn").hidden = !list.length;
+  $("editBtn").textContent = edit ? "Save routine" : "Edit routine";
+  $("editBtn").className = edit ? "" : "plain";
 
   const box = $("steps");
   box.replaceChildren();
@@ -289,41 +409,71 @@ function renderSkin() {
     DAYS.filter(d => d !== day && data.routines[d][part].length).forEach(d => {
       box.append(button("Copy from Day " + d, "Copy from Day " + d, () => {
         data.routines[day][part] = data.routines[d][part].map(p => ({ ...p, id:Date.now() + "-" + Math.random() }));
-        save();
+        editing = true; save();
       }));
     });
   }
   list.forEach((p, i) => {
-    const row = el("div"), top = el("div"), tools = el("div"), num = el("span", i + 1), check = el("input");
-    row.className = "step"; top.className = "top"; tools.className = "tools"; num.className = "num";
-    const photo = button(p.img ? "" : "Take photo", (p.img ? "Change photo of " : "Take photo of ") + p.name,
-      () => { photoStep = p; $("photoInput").click(); }, "photo");
-    if (p.img) { const img = el("img"); img.src = p.img; img.alt = p.name; photo.append(img); }
-    const name = el("span", p.name);
-    name.className = "name";
-    check.type = "checkbox";
-    check.setAttribute("aria-label", "Done: " + p.name);
-    check.checked = s.checks.includes(p.id);
-    check.onchange = () => {
-      s.checks = check.checked ? [...s.checks, p.id] : s.checks.filter(x => x !== p.id);
-      if (part === "pm") {
-        if (list.every(x => s.checks.includes(x.id))) finishPM();
-        else if (s.done === day) s.done = null;
-      }
-      save();
-    };
-    const move = by => () => { [list[i], list[i + by]] = [list[i + by], list[i]]; save(); };
-    const up = button("Move up", "Move " + p.name + " up", move(-1));
-    const down = button("Move down", "Move " + p.name + " down", move(1));
-    up.disabled = i === 0;
-    down.disabled = i === list.length - 1;
-    tools.append(up, down, button("Remove", "Remove " + p.name, () => {
-      if (!confirm("Remove " + p.name + "?")) return;
-      list.splice(i, 1); save();
-    }));
-    top.append(num, photo, name, check);
+    const row = el("div"), top = el("div"), tools = el("div"), num = el("span", i + 1), name = el("span", p.name);
+    row.className = "step"; top.className = "top"; tools.className = "tools"; num.className = "num"; name.className = "name";
+    if (p.opt && !edit) { const o = el("div", "Optional"); o.className = "soft"; name.append(o); }
+    top.append(num);
+    if (edit) {
+      const photo = button(p.img ? "" : "Take photo", (p.img ? "Change photo of " : "Take photo of ") + p.name,
+        () => { photoStep = p; $("photoInput").click(); }, "photo");
+      if (p.img) photo.append(picture(p.img, "", p.name));
+      top.append(photo, name);
+      const move = by => () => { [list[i], list[i + by]] = [list[i + by], list[i]]; save(); };
+      const up = button("Move up", "Move " + p.name + " up", move(-1));
+      const down = button("Move down", "Move " + p.name + " down", move(1));
+      up.disabled = i === 0;
+      down.disabled = i === list.length - 1;
+      tools.append(button(p.opt ? "✓ Optional" : "Make optional", "Optional: " + p.name, () => { p.opt = !p.opt; save(); }),
+        up, down, button("Remove", "Remove " + p.name, () => {
+          if (!confirm("Remove " + p.name + "?")) return;
+          list.splice(i, 1); editing = true; save();
+        }));
+    } else {
+      if (p.img) top.append(picture(p.img, "mini", p.name));
+      top.append(name);
+      const done = s.checks.includes(p.id), skipped = (s.skips || []).includes(p.id);
+      if (p.opt) tools.append(button(skipped ? "✓ Skipped" : "Skip", "Skip " + p.name, () => toggle("skips", p.id)));
+      tools.append(button(done ? "✓ Done" : "Done", "Done: " + p.name, () => toggle("checks", p.id), done ? "" : "plain"));
+    }
     row.append(top, tools);
     box.append(row);
+  });
+
+  const entry = currentLog();
+  $("doneCard").hidden = edit || !entry;
+  const face = $("faceBox");
+  face.replaceChildren();
+  if (entry && faces[entry.id]) face.append(picture(faces[entry.id], "face", "Your face photo"));
+  else face.append(el("p", "Take a photo of your face to track changes."));
+  $("faceBtn").textContent = entry && faces[entry.id] ? "Retake photo" : "Take face photo";
+
+  const log = $("skinLog");
+  log.replaceChildren();
+  if (!data.log.length) log.append(el("p", "Completed routines will show here."));
+  [...data.log].sort((a, b) => b.date.localeCompare(a.date) || b.part.localeCompare(a.part)).forEach(x => {
+    const r = el("div"), text = el("span", niceDate(x.date));
+    r.className = "item log";
+    const detail = el("div", "Day " + x.day + " " + x.part.toUpperCase() + ": " + x.done + " done" + (x.skipped ? ", " + x.skipped + " skipped" : ""));
+    detail.className = "soft";
+    text.append(detail);
+    if (faces[x.id]) {
+      const img = picture(faces[x.id], "mini", "Face photo, tap to enlarge");
+      img.onclick = () => img.classList.toggle("big");
+      r.append(img);
+    }
+    r.append(text, button("Remove", "Remove " + niceDate(x.date) + " " + x.part, () => {
+      if (!confirm("Remove this entry and its photo?")) return;
+      data.log = data.log.filter(y => y !== x);
+      delete faces[x.id];
+      faceStore(st => st.delete(x.id)).catch(() => alert("The photo couldn't be deleted."));
+      save();
+    }));
+    log.append(r);
   });
 }
 
@@ -345,36 +495,113 @@ const WORKOUTS = {
      ["Band pull-down","_aIoftTOfIk","Shoulders down, comfortable range."],
      ["Side plank on knees","s8Hh8UI0l_Q","Elbow under shoulder. Don't sink into it."]]
 };
-// Opens on the day for this weekday (Sunday first): Mon/Tue A, Wed/Thu B, Fri to Sun C
-let wDay = ["C","A","A","B","B","C","C"][new Date().getDay()];
+// Opens on Day A, or the day of a workout in progress
+let wDay = data.session ? data.session.day : "A";
 
 function renderWorkout() {
   // Ticks clear each new day
-  if (data.workout.date !== today()) data.workout = { date:today(), done:[] };
+  if (data.workout.date !== today() && !data.session) data.workout = { date:today(), done:[] };
   document.querySelectorAll("#wDayTabs button").forEach(b => b.classList.toggle("on", b.dataset.wday === wDay));
   const box = $("moves");
   box.replaceChildren();
-  WORKOUTS[wDay].forEach(([name, video, cue]) => {
-    const row = el("div"), link = el("a"), img = el("img"), info = el("div"), tip = el("div", cue), check = el("input");
-    row.className = "move"; link.className = "thumb"; info.className = "info"; tip.className = "soft";
+  WORKOUTS[wDay].forEach(([name, video]) => {
+    const row = el("div"), link = el("a"), img = el("img"), info = el("div"), rounds = el("div");
+    row.className = "move"; link.className = "thumb"; info.className = "info";
     link.href = "https://www.youtube.com/watch?v=" + video;
     link.target = "_blank"; link.rel = "noopener";
     link.setAttribute("aria-label", "Play video: " + name);
     img.alt = ""; img.onerror = () => img.remove();
     img.src = "https://i.ytimg.com/vi/" + video + "/mqdefault.jpg";
     link.append(img, el("b", "▶ Play"));
-    info.append(el("div", name), tip);
-    check.type = "checkbox";
-    check.setAttribute("aria-label", "Done: " + name);
-    check.checked = data.workout.done.includes(video);
-    check.onchange = () => {
-      data.workout.done = check.checked ? [...data.workout.done, video] : data.workout.done.filter(x => x !== video);
-      save();
-    };
-    row.append(link, info, check);
+    info.append(el("div", name));
+    rounds.className = "rounds";
+    [1, 2, 3].forEach(n => {
+      const key = video + ":" + n, on = data.workout.done.includes(key);
+      const b = button(on ? "✓" : n, name + ", round " + n, () => {
+        data.workout.done = on ? data.workout.done.filter(x => x !== key) : [...data.workout.done, key];
+        save();
+      }, on ? "" : "plain");
+      b.setAttribute("aria-pressed", on);
+      rounds.append(b);
+    });
+    info.append(rounds);
+    row.append(link, info);
     box.append(row);
   });
+
+  const live = data.session, sorted = [...data.wlog].sort((a, b) => b.id - a.id), last = sorted[0];
+  $("startWork").disabled = !!live;
+  $("endWork").disabled = !live;
+  $("sessionNote").textContent = live
+    ? "Day " + live.day + " started at " + new Date(live.start).toLocaleTimeString(undefined, { hour:"numeric", minute:"2-digit" })
+    : "Tap Start workout, then tap a button after each round.";
+  $("lastWork").textContent = last ? "Last completed: " + niceDate(last.date) + ", Day " + last.day : "No completed sessions yet.";
+  renderMonth("workMonth", "workCal", d => data.wlog.filter(x => x.date === d).map(x => x.day).join(" "));
+  const log = $("workLog");
+  log.replaceChildren();
+  if (!sorted.length) log.append(el("p", "Completed workouts will show here."));
+  sorted.forEach(x => {
+    const r = el("div"), text = el("span", niceDate(x.date));
+    const detail = el("div", "Day " + x.day + ": " + x.rounds + " of " + x.total + " rounds, " + x.minutes + " min");
+    r.className = "item log"; detail.className = "soft";
+    text.append(detail);
+    r.append(text, button("Remove", "Remove workout on " + niceDate(x.date), () => {
+      if (!confirm("Remove this workout?")) return;
+      data.wlog = data.wlog.filter(y => y !== x); save();
+    }));
+    log.append(r);
+  });
 }
+$("startWork").onclick = () => {
+  if (data.workout.date !== today()) data.workout = { date:today(), done:[] };
+  data.session = { day:wDay, start:Date.now() };
+  save();
+};
+$("endWork").onclick = () => {
+  const live = data.session;
+  if (!live) return;
+  const ids = WORKOUTS[live.day].map(m => m[1]);
+  const rounds = data.workout.done.filter(k => k.includes(":") && ids.includes(k.split(":")[0])).length;
+  if (!rounds && !confirm("No rounds are marked. End without saving to History?")) return;
+  if (rounds) data.wlog.push({ id:Date.now(), date:dateKey(new Date(live.start)), day:live.day,
+    rounds, total:ids.length * 3, minutes:Math.max(1, Math.round((Date.now() - live.start) / 60000)) });
+  data.session = null;
+  data.workout = { date:today(), done:[] };
+  save();
+};
+
+// 5 minute timers. They count from the clock, so they stay right if the screen sleeps
+let audio;
+function beep() {
+  if (!audio) return;
+  const o = audio.createOscillator();
+  o.connect(audio.destination);
+  o.start(); o.stop(audio.currentTime + 0.8);
+}
+document.querySelectorAll(".timer").forEach(box => {
+  let left = 300000, end = 0, tick = 0;
+  const time = el("span"), go = el("button"), reset = button("Reset", "Reset " + box.dataset.name + " timer", () => { stop(); left = 300000; show(); });
+  const show = () => {
+    const sec = Math.ceil(left / 1000);
+    time.textContent = sec ? Math.floor(sec / 60) + ":" + String(sec % 60).padStart(2, "0") : "Done";
+    go.textContent = end ? "Pause" : "Start timer";
+  };
+  const stop = () => { clearInterval(tick); if (end) left = Math.max(0, end - Date.now()); end = 0; };
+  go.onclick = () => {
+    if (end) { stop(); show(); return; }
+    try { audio = audio || new (window.AudioContext || window.webkitAudioContext)(); audio.resume(); } catch (e) {}
+    if (!left) left = 300000;
+    end = Date.now() + left;
+    tick = setInterval(() => {
+      left = Math.max(0, end - Date.now());
+      if (!left) { stop(); beep(); }
+      show();
+    }, 250);
+    show();
+  };
+  box.append(time, go, reset);
+  show();
+});
 function render() { refreshSkin(); renderWater(); renderWeight(); renderSkin(); renderWorkout(); }
 
 document.querySelectorAll("nav button").forEach(b => b.onclick = () => {
@@ -384,6 +611,30 @@ document.querySelectorAll("nav button").forEach(b => b.onclick = () => {
   render();
   scrollTo(0, 0);
 });
+$("editBtn").onclick = () => {
+  editing = !(editing || !steps().length);
+  if (!editing) { slot = ""; updateLog(); }
+  save();
+};
+$("faceBtn").onclick = () => $("faceInput").click();
+$("faceInput").onchange = e => {
+  const file = e.target.files[0], entry = currentLog();
+  e.target.value = "";
+  if (!file || !entry) return;
+  const img = new Image(), url = URL.createObjectURL(file);
+  img.onload = () => {
+    const c = el("canvas"), k = Math.min(1, 720 / Math.max(img.width, img.height));
+    c.width = img.width * k; c.height = img.height * k;
+    c.getContext("2d").drawImage(img, 0, 0, c.width, c.height);
+    URL.revokeObjectURL(url);
+    const shot = c.toDataURL("image/jpeg", 0.75);
+    faceStore(st => st.put(shot, entry.id))
+      .then(() => { faces[entry.id] = shot; render(); })
+      .catch(() => alert("That photo couldn't be saved. Your phone may be low on storage."));
+  };
+  img.onerror = () => { URL.revokeObjectURL(url); alert("That photo couldn't be opened."); };
+  img.src = url;
+};
 document.querySelectorAll("#dayTabs button, #partTabs button").forEach(b => b.onclick = () => {
   Object.assign(view, b.dataset);
   render();
@@ -391,11 +642,6 @@ document.querySelectorAll("#dayTabs button, #partTabs button").forEach(b => b.on
 document.querySelectorAll("#wDayTabs button").forEach(b => b.onclick = () => { wDay = b.dataset.wday; render(); });
 $("addCup").onclick = () => { data.water[today()] = (data.water[today()] || 0) + 1; save(); };
 $("undoCup").onclick = () => { data.water[today()] = Math.max(0, (data.water[today()] || 0) - 1); save(); };
-$("goal").onchange = () => {
-  const n = Math.round(Number($("goal").value));
-  if (n >= 1 && n <= 30) data.goal = n;
-  save();
-};
 $("unit").onchange = () => { data.unit = $("unit").value; save(); };
 $("saveW").onclick = () => {
   const v = Number($("wVal").value.replace(",", ".")), d = $("wDate").value;
@@ -409,13 +655,13 @@ $("saveW").onclick = () => {
 function addStep() {
   const name = $("stepNew").value.trim();
   if (!name) return;
+  editing = true;
   steps().push({ id:Date.now() + "-" + Math.random(), name });
   $("stepNew").value = "";
   save();
 }
 $("stepAdd").onclick = addStep;
 $("stepNew").onkeydown = e => { if (e.key === "Enter") addStep(); };
-$("finish").onclick = () => { finishPM(); save(); };
 
 // Shrinks photos to a small square so many fit in the phone's storage
 $("photoInput").onchange = e => {
@@ -437,7 +683,7 @@ $("photoInput").onchange = e => {
 };
 
 $("export").onclick = async () => {
-  const file = new File([JSON.stringify(data)], "my-daily-" + today() + ".txt", { type:"text/plain" });
+  const file = new File([JSON.stringify({ ...data, faces })], "my-daily-" + today() + ".txt", { type:"text/plain" });
   if (navigator.canShare && navigator.canShare({ files:[file] })) {
     try { await navigator.share({ files:[file] }); }
     catch (e) { if (e.name !== "AbortError") alert("The backup couldn't be saved."); }
@@ -455,7 +701,12 @@ $("import").onchange = async e => {
     const d = JSON.parse(await file.text());
     const old = d.done && Array.isArray(d.am) && Array.isArray(d.pm);
     if (!d.water || !Array.isArray(d.weight) || !(d.routines || old)) throw new Error();
-    if (confirm("Replace everything in the app with this backup?")) { data = upgrade(d); slot = ""; save(); }
+    if (confirm("Replace everything in the app with this backup?")) {
+      const restored = d.faces || {};
+      faceStore(st => { st.clear(); Object.entries(restored).forEach(([id, shot]) => st.put(shot, id)); })
+        .then(() => { faces = restored; data = upgrade(d); slot = ""; editing = false; save(); })
+        .catch(() => alert("The backup couldn't be restored. Your phone may be low on storage."));
+    }
   } catch (err) { alert("That file isn't a backup from this app."); }
   e.target.value = "";
 };
@@ -466,6 +717,7 @@ document.addEventListener("visibilitychange", () => {
 });
 $("wDate").value = today();
 render();
+loadFaces();
 </script>
 </body>
 </html>
