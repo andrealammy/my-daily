@@ -24,15 +24,28 @@ section.on { display:block; }
 .soft { color:var(--soft); font-size:15px; }
 .row { display:flex; gap:10px; align-items:center; margin-top:12px; }
 .item { display:flex; gap:12px; align-items:center; border-top:1px solid var(--line); min-height:50px; }
-.item label, .item span { flex:1; display:flex; gap:12px; align-items:center; overflow-wrap:anywhere; }
+.item > span { flex:1; overflow-wrap:anywhere; }
 input, select, button { font:inherit; min-height:46px; border-radius:12px; }
 input, select { border:1px solid var(--line); background:var(--bg); color:var(--text); padding:0 12px; min-width:0; }
 .row input { flex:1; width:100%; }
-input[type=checkbox] { width:24px; min-height:24px; accent-color:var(--main); }
+input[type=checkbox] { width:28px; min-height:28px; flex:none; accent-color:var(--main); }
 button { border:0; background:var(--main); color:var(--card); padding:0 18px; font-weight:600; }
 button.plain { background:none; color:var(--main); padding:0 10px; }
+button:disabled { opacity:.35; }
 progress { width:100%; height:14px; accent-color:var(--main); }
 svg { width:100%; display:block; }
+.seg { display:flex; gap:6px; margin-bottom:10px; }
+.seg button { flex:1; padding:0; background:var(--card); color:var(--soft); border:1px solid var(--line); }
+.seg button.on { background:var(--main); color:var(--card); }
+.step { border-top:1px solid var(--line); padding:12px 0 4px; }
+.top { display:flex; gap:12px; align-items:center; }
+.num { width:18px; font-weight:700; color:var(--soft); }
+.photo { width:72px; height:72px; flex:none; padding:0; overflow:hidden; background:var(--bg);
+  border:1px dashed var(--line); color:var(--main); font-size:13px; }
+.photo img { width:100%; height:100%; object-fit:cover; display:block; }
+.name { flex:1; overflow-wrap:anywhere; }
+.tools { display:flex; justify-content:flex-end; }
+.tools button { font-size:14px; min-height:40px; }
 nav { position:fixed; left:0; right:0; bottom:0; display:flex; background:var(--card);
   border-top:1px solid var(--line); padding:8px 8px calc(env(safe-area-inset-bottom) + 8px); }
 nav button { flex:1; background:none; color:var(--soft); padding:0; font-size:15px; }
@@ -76,16 +89,22 @@ nav button.on { color:var(--main); }
 
   <section id="skin">
     <h1>Skincare</h1>
-    <div class="card"><h2>Morning</h2><div id="amList"></div>
-      <div class="row"><input id="amNew" placeholder="Add a product" aria-label="Add a morning product"><button id="amAdd">Add</button></div></div>
-    <div class="card"><h2>Night</h2><div id="pmList"></div>
-      <div class="row"><input id="pmNew" placeholder="Add a product" aria-label="Add a night product"><button id="pmAdd">Add</button></div></div>
+    <div class="seg" id="dayTabs"><button data-day="A">Day A</button><button data-day="B">Day B</button><button data-day="C">Day C</button></div>
+    <div class="seg" id="partTabs"><button data-part="am">AM</button><button data-part="pm">PM</button></div>
+    <div class="card">
+      <h2 id="routineTitle"></h2>
+      <p class="soft" id="routineNote" aria-live="polite"></p>
+      <div id="steps"></div>
+      <div class="row"><input id="stepNew" placeholder="Add a product" aria-label="Add a product"><button id="stepAdd">Add</button></div>
+      <div class="row"><button id="finish" style="flex:1">Finish PM routine</button></div>
+    </div>
+    <input id="photoInput" type="file" accept="image/*" hidden>
   </section>
 
   <section id="backup">
     <h1>Backup</h1>
     <div class="card">
-      <p>Your entries are stored only on this phone. Save a copy to Files regularly.</p>
+      <p>Your entries and photos are stored only on this phone. Save a copy to Files regularly.</p>
       <button id="export">Save a backup</button>
     </div>
     <div class="card">
@@ -105,31 +124,61 @@ nav button.on { color:var(--main); }
 <script>
 const $ = id => document.getElementById(id);
 const KEY = "my-daily";
-const blank = () => ({ water:{}, goal:8, unit:"lb", weight:[], am:[], pm:[], done:{} });
-let data = blank();
-try { data = { ...blank(), ...JSON.parse(localStorage.getItem(KEY) || "{}") }; } catch (e) {}
+const DAYS = ["A", "B", "C"];
+const emptyRoutines = () => ({ A:{am:[],pm:[]}, B:{am:[],pm:[]}, C:{am:[],pm:[]} });
+const blank = () => ({ water:{}, goal:8, unit:"lb", weight:[], routines:emptyRoutines(),
+  skin:{ day:"A", date:"", checks:[], done:null } });
 
-function today() {
-  const d = new Date();
+// Also converts the old single AM/PM lists (they become Day A)
+function upgrade(saved) {
+  const d = { ...blank(), ...saved };
+  if (!saved.routines) { d.routines.A.am = saved.am || []; d.routines.A.pm = saved.pm || []; }
+  delete d.am; delete d.pm; delete d.done;
+  return d;
+}
+let data = blank();
+try { data = upgrade(JSON.parse(localStorage.getItem(KEY) || "{}")); } catch (e) {}
+
+function dateKey(d = new Date()) {
   return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0");
 }
-let lastDay = today();
+const today = () => dateKey();
+// A skincare day starts at 4 am, so a 1 am routine still counts as last night
+const skinDate = () => dateKey(new Date(Date.now() - 4 * 3600000));
+// 4 am to 3 pm is AM, otherwise PM
+const nowPart = () => { const h = new Date().getHours(); return h >= 4 && h < 15 ? "am" : "pm"; };
+const nextDay = d => DAYS[(DAYS.indexOf(d) + 1) % DAYS.length];
+
+let view = { day:"A", part:"am" }, slot = "", lastDay = today();
+
+// Moves to the next letter only after a finished PM routine, on a later day
+function refreshSkin() {
+  const s = data.skin;
+  if (s.date !== skinDate()) {
+    if (s.done) s.day = nextDay(s.done);
+    s.date = skinDate(); s.checks = []; s.done = null;
+  }
+  const now = skinDate() + nowPart();
+  if (now !== slot) { slot = now; view = { day:s.done || s.day, part:nowPart() }; }
+}
 
 function save() {
+  let ok = true;
   try { localStorage.setItem(KEY, JSON.stringify(data)); }
-  catch (e) { alert("That couldn't be saved on this phone."); }
+  catch (e) { ok = false; alert("That couldn't be saved. The phone's storage for this app may be full."); }
   render();
+  return ok;
 }
 function el(tag, text) {
   const n = document.createElement(tag);
   if (text !== undefined) n.textContent = text;
   return n;
 }
-function removeButton(name, action) {
-  const b = el("button", "Remove");
-  b.className = "plain";
-  b.setAttribute("aria-label", "Remove " + name);
-  b.onclick = () => { if (confirm("Remove " + name + "?")) action(); };
+function button(text, label, action, cls = "plain") {
+  const b = el("button", text);
+  b.className = cls;
+  b.setAttribute("aria-label", label);
+  b.onclick = action;
   return b;
 }
 function shown(w) {
@@ -155,7 +204,10 @@ function renderWeight() {
     const r = el("div");
     r.className = "item";
     r.append(el("span", w.d + ": " + shown(w) + " " + data.unit),
-      removeButton("entry for " + w.d, () => { data.weight = data.weight.filter(x => x.d !== w.d); save(); }));
+      button("Remove", "Remove entry for " + w.d, () => {
+        if (!confirm("Remove entry for " + w.d + "?")) return;
+        data.weight = data.weight.filter(x => x.d !== w.d); save();
+      }));
     box.append(r);
   });
   const chart = $("chart");
@@ -186,33 +238,79 @@ function renderWeight() {
   note.className = "soft";
   chart.append(svg, note);
 }
-function renderSkin(part) {
-  const box = $(part + "List");
+
+const steps = () => data.routines[view.day][view.part];
+let photoStep = null;
+
+function finishPM() {
+  data.skin.done = view.day;
+}
+function renderSkin() {
+  const { day, part } = view, list = steps(), s = data.skin;
+  document.querySelectorAll("#dayTabs button").forEach(b => b.classList.toggle("on", b.dataset.day === day));
+  document.querySelectorAll("#partTabs button").forEach(b => b.classList.toggle("on", b.dataset.part === part));
+  $("routineTitle").textContent = "Day " + day + " " + part.toUpperCase();
+  $("routineNote").textContent = s.done
+    ? "Day " + s.done + " is finished. Day " + nextDay(s.done) + " starts tomorrow."
+    : day === s.day ? "Today's routine" : "Today is Day " + s.day;
+  $("finish").hidden = part !== "pm" || s.done === day;
+
+  const box = $("steps");
   box.replaceChildren();
-  if (!data[part].length) box.append(el("p", "Add products in the order you use them."));
-  const done = data.done[today()] || [];
-  data[part].forEach(p => {
-    const r = el("div"), label = el("label"), check = el("input");
-    r.className = "item";
+  if (!list.length) {
+    box.append(el("p", "Add products in the order you use them."));
+    DAYS.filter(d => d !== day && data.routines[d][part].length).forEach(d => {
+      box.append(button("Copy from Day " + d, "Copy from Day " + d, () => {
+        data.routines[day][part] = data.routines[d][part].map(p => ({ ...p, id:Date.now() + "-" + Math.random() }));
+        save();
+      }));
+    });
+  }
+  list.forEach((p, i) => {
+    const row = el("div"), top = el("div"), tools = el("div"), num = el("span", i + 1), check = el("input");
+    row.className = "step"; top.className = "top"; tools.className = "tools"; num.className = "num";
+    const photo = button(p.img ? "" : "Take photo", (p.img ? "Change photo of " : "Take photo of ") + p.name,
+      () => { photoStep = p; $("photoInput").click(); }, "photo");
+    if (p.img) { const img = el("img"); img.src = p.img; img.alt = p.name; photo.append(img); }
+    const name = el("span", p.name);
+    name.className = "name";
     check.type = "checkbox";
-    check.checked = done.includes(p.id);
+    check.setAttribute("aria-label", "Done: " + p.name);
+    check.checked = s.checks.includes(p.id);
     check.onchange = () => {
-      const now = data.done[today()] || [];
-      data.done[today()] = check.checked ? [...now, p.id] : now.filter(x => x !== p.id);
+      s.checks = check.checked ? [...s.checks, p.id] : s.checks.filter(x => x !== p.id);
+      if (part === "pm") {
+        if (list.every(x => s.checks.includes(x.id))) finishPM();
+        else if (s.done === day) s.done = null;
+      }
       save();
     };
-    label.append(check, el("span", p.name));
-    r.append(label, removeButton(p.name, () => { data[part] = data[part].filter(x => x.id !== p.id); save(); }));
-    box.append(r);
+    const move = by => () => { [list[i], list[i + by]] = [list[i + by], list[i]]; save(); };
+    const up = button("Move up", "Move " + p.name + " up", move(-1));
+    const down = button("Move down", "Move " + p.name + " down", move(1));
+    up.disabled = i === 0;
+    down.disabled = i === list.length - 1;
+    tools.append(up, down, button("Remove", "Remove " + p.name, () => {
+      if (!confirm("Remove " + p.name + "?")) return;
+      list.splice(i, 1); save();
+    }));
+    top.append(num, photo, name, check);
+    row.append(top, tools);
+    box.append(row);
   });
 }
-function render() { renderWater(); renderWeight(); renderSkin("am"); renderSkin("pm"); }
+function render() { refreshSkin(); renderWater(); renderWeight(); renderSkin(); }
 
 document.querySelectorAll("nav button").forEach(b => b.onclick = () => {
   document.querySelectorAll("section, nav button").forEach(x => x.classList.remove("on"));
   $(b.dataset.tab).classList.add("on");
   b.classList.add("on");
+  render();
   scrollTo(0, 0);
+});
+document.querySelectorAll("#dayTabs button, #partTabs button").forEach(b => b.onclick = () => {
+  Object.assign(view, b.dataset);
+  render();
 });
 $("addCup").onclick = () => { data.water[today()] = (data.water[today()] || 0) + 1; save(); };
 $("undoCup").onclick = () => { data.water[today()] = Math.max(0, (data.water[today()] || 0) - 1); save(); };
@@ -230,17 +328,37 @@ $("saveW").onclick = () => {
   $("wVal").value = "";
   save();
 };
-["am", "pm"].forEach(part => {
-  const add = () => {
-    const name = $(part + "New").value.trim();
-    if (!name) return;
-    data[part].push({ id:Date.now() + "-" + Math.random(), name });
-    $(part + "New").value = "";
-    save();
+
+function addStep() {
+  const name = $("stepNew").value.trim();
+  if (!name) return;
+  steps().push({ id:Date.now() + "-" + Math.random(), name });
+  $("stepNew").value = "";
+  save();
+}
+$("stepAdd").onclick = addStep;
+$("stepNew").onkeydown = e => { if (e.key === "Enter") addStep(); };
+$("finish").onclick = () => { finishPM(); save(); };
+
+// Shrinks photos to a small square so many fit in the phone's storage
+$("photoInput").onchange = e => {
+  const file = e.target.files[0], step = photoStep;
+  e.target.value = "";
+  if (!file || !step) return;
+  const img = new Image(), url = URL.createObjectURL(file);
+  img.onload = () => {
+    const c = el("canvas"), side = Math.min(img.width, img.height);
+    c.width = c.height = 320;
+    c.getContext("2d").drawImage(img, (img.width - side) / 2, (img.height - side) / 2, side, side, 0, 0, 320, 320);
+    URL.revokeObjectURL(url);
+    const old = step.img;
+    step.img = c.toDataURL("image/jpeg", 0.7);
+    if (!save()) { step.img = old; render(); }
   };
-  $(part + "Add").onclick = add;
-  $(part + "New").onkeydown = e => { if (e.key === "Enter") add(); };
-});
+  img.onerror = () => { URL.revokeObjectURL(url); alert("That photo couldn't be opened."); };
+  img.src = url;
+};
+
 $("export").onclick = async () => {
   const file = new File([JSON.stringify(data)], "my-daily-" + today() + ".txt", { type:"text/plain" });
   if (navigator.canShare && navigator.canShare({ files:[file] })) {
@@ -258,13 +376,16 @@ $("import").onchange = async e => {
   if (!file) return;
   try {
     const d = JSON.parse(await file.text());
-    if (!d.water || !d.done || ![d.weight, d.am, d.pm].every(Array.isArray)) throw new Error();
-    if (confirm("Replace everything in the app with this backup?")) { data = { ...blank(), ...d }; save(); }
+    const old = d.done && Array.isArray(d.am) && Array.isArray(d.pm);
+    if (!d.water || !Array.isArray(d.weight) || !(d.routines || old)) throw new Error();
+    if (confirm("Replace everything in the app with this backup?")) { data = upgrade(d); slot = ""; save(); }
   } catch (err) { alert("That file isn't a backup from this app."); }
   e.target.value = "";
 };
 document.addEventListener("visibilitychange", () => {
-  if (!document.hidden && today() !== lastDay) { lastDay = today(); $("wDate").value = lastDay; render(); }
+  if (document.hidden) return;
+  if (today() !== lastDay) { lastDay = today(); $("wDate").value = lastDay; }
+  render();
 });
 $("wDate").value = today();
 render();
