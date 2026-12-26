@@ -711,5 +711,56 @@ $("wDate").value = today();
 render();
 loadFaces();
 </script>
+<style>
+.cal button.day { min-height:44px; padding:0; background:none; color:var(--text); font-size:13px; font-weight:400; }
+.cal button.marked { background:var(--main); color:var(--card); font-weight:700; }
+</style>
+<script>
+(() => {
+  const card = el("div");
+  card.className = "card";
+  card.innerHTML = '<h2>Period</h2><p class="soft" id="pLast"></p>' +
+    '<div class="row" style="justify-content:space-between;margin:0 0 10px">' +
+    '<button class="plain" id="pPrev" aria-label="Previous month">‹</button><b id="pMonth"></b>' +
+    '<button class="plain" id="pNext" aria-label="Next month">›</button></div>' +
+    '<div class="cal" id="pCal"></div>';
+  $("weight").append(card);
+
+  let offset = 0;
+  function renderPeriod() {
+    const marks = data.period || [];
+    const now = new Date();
+    const first = new Date(now.getFullYear(), now.getMonth() + offset, 1);
+    const y = first.getFullYear(), m = first.getMonth();
+    $("pMonth").textContent = first.toLocaleDateString(undefined, { month:"long", year:"numeric" });
+    $("pNext").disabled = offset >= 0;
+    const last = [...marks].sort().pop();
+    $("pLast").textContent = last ? "Last start: " + niceDate(last) : "Tap the day your period started.";
+
+    const box = $("pCal");
+    box.replaceChildren();
+    ["Su","Mo","Tu","We","Th","Fr","Sa"].forEach(t => { const h = el("div", t); h.className = "head"; box.append(h); });
+    for (let i = first.getDay(); i > 0; i--) box.append(el("div"));
+    const days = new Date(y, m + 1, 0).getDate();
+    for (let n = 1; n <= days; n++) {
+      const key = dateKey(new Date(y, m, n)), on = marks.includes(key);
+      const b = button(n, "Period start " + key, () => {
+        data.period = on ? marks.filter(d => d !== key) : [...marks, key];
+        save();
+      }, "day" + (key === today() ? " now" : "") + (on ? " marked" : ""));
+      b.setAttribute("aria-pressed", on);
+      b.disabled = key > today();
+      box.append(b);
+    }
+  }
+  $("pPrev").onclick = () => { offset--; renderPeriod(); };
+  $("pNext").onclick = () => { offset++; renderPeriod(); };
+
+  const oldRender = render;
+  render = () => { oldRender(); renderPeriod(); };
+  renderPeriod();
+})();
+</script>
+  
 </body>
 </html>
